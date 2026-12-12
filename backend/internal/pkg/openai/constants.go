@@ -27,17 +27,13 @@ var DefaultModels = []Model{
 	{ID: "gpt-5.6-luna", Object: "model", Created: 1780876800, OwnedBy: "openai", Type: "model", DisplayName: "GPT-5.6 Luna"},
 	{ID: "gpt-6.2-sol", Object: "model", Created: 1794873600, OwnedBy: "openai", Type: "model", DisplayName: "GPT-6.2 Sol"},
 	{ID: "gpt-6.2-astra", Object: "model", Created: 1794873600, OwnedBy: "openai", Type: "model", DisplayName: "GPT-6.2 Astra"},
+	{ID: "gpt-6.3-astra", Object: "model", Created: 1796947200, OwnedBy: "openai", Type: "model", DisplayName: "GPT-6.3 Astra"},
 	{ID: "gpt-6.1-terra", Object: "model", Created: 1792972800, OwnedBy: "openai", Type: "model", DisplayName: "GPT-6.1 Terra"},
 	{ID: "gpt-6.1-sol", Object: "model", Created: 1790640000, OwnedBy: "openai", Type: "model", DisplayName: "GPT-6.1 Sol"},
 	{ID: "gpt-6-sol", Object: "model", Created: 1790035200, OwnedBy: "openai", Type: "model", DisplayName: "GPT-6 Sol"},
 	{ID: "gpt-6-luna", Object: "model", Created: 1790035200, OwnedBy: "openai", Type: "model", DisplayName: "GPT-6 Luna"},
 	{ID: "gpt-6-astra", Object: "model", Created: 1788480000, OwnedBy: "openai", Type: "model", DisplayName: "GPT-6 Astra"},
-	{ID: "gpt-5.5", Object: "model", Created: 1776873600, OwnedBy: "openai", Type: "model", DisplayName: "GPT-5.5"},
-	{ID: "gpt-5.4", Object: "model", Created: 1738368000, OwnedBy: "openai", Type: "model", DisplayName: "GPT-5.4"},
-	{ID: "gpt-5.4-mini", Object: "model", Created: 1738368000, OwnedBy: "openai", Type: "model", DisplayName: "GPT-5.4 Mini"},
-	{ID: "gpt-5.3-codex-spark", Object: "model", Created: 1735689600, OwnedBy: "openai", Type: "model", DisplayName: "GPT-5.3 Codex Spark"},
 	{ID: "codex-auto-review", Object: "model", Created: 1776902400, OwnedBy: "openai", Type: "model", DisplayName: "Codex Auto Review"},
-	{ID: "gpt-5.2", Object: "model", Created: 1733875200, OwnedBy: "openai", Type: "model", DisplayName: "GPT-5.2"},
 	{ID: "gpt-image-1", Object: "model", Created: 1733875200, OwnedBy: "openai", Type: "model", DisplayName: "GPT Image 1"},
 	{ID: "gpt-image-1.5", Object: "model", Created: 1735689600, OwnedBy: "openai", Type: "model", DisplayName: "GPT Image 1.5"},
 	{ID: "gpt-image-2", Object: "model", Created: 1738368000, OwnedBy: "openai", Type: "model", DisplayName: "GPT Image 2"},
@@ -102,6 +98,12 @@ var CodexGPT62SolMetadata []byte
 
 //go:embed codex_gpt62_astra.json
 var CodexGPT62AstraMetadata []byte
+
+// CodexGPT63AstraMetadata is the official GPT-6.3 Astra descriptor from
+// openai/codex main (models.json, 2026-12-12).
+//
+//go:embed codex_gpt63_astra.json
+var CodexGPT63AstraMetadata []byte
 
 // CodexGPT61SolMetadata / CodexGPT61TerraMetadata are official descriptors from
 // openai/codex with instructions_template synced to rust-v0.172.0.
@@ -190,6 +192,8 @@ func CanonicalizeOpenAIModelAliasSpelling(model string) string {
 func CodexBaseInstructionsForModel(model string) string {
 	canonical := CanonicalizeOpenAIModelAliasSpelling(model)
 	switch {
+	case GPT63ModelID(canonical) == "gpt-6.3-astra":
+		return codexInstructionsTemplate(CodexGPT63AstraMetadata)
 	case GPT62ModelID(canonical) == "gpt-6.2-sol":
 		return codexInstructionsTemplate(CodexGPT62SolMetadata)
 	case GPT62ModelID(canonical) == "gpt-6.2-astra":
@@ -265,6 +269,23 @@ func GPT62ModelID(model string) string {
 			case "none", "minimal", "low", "medium", "high", "xhigh", "max", "openai-compact":
 				return base
 			}
+		}
+	}
+	return ""
+}
+
+// GPT63ModelID mirrors GPT62ModelID for GPT-6.3 Astra (published 2026-12-11).
+// The official descriptor supports low, medium, high and xhigh only.
+func GPT63ModelID(model string) string {
+	canonical := CanonicalizeOpenAIModelAliasSpelling(model)
+	base := "gpt-6.3-astra"
+	if canonical == base {
+		return base
+	}
+	if suffix, ok := strings.CutPrefix(canonical, base+"-"); ok {
+		switch suffix {
+		case "none", "minimal", "low", "medium", "high", "xhigh", "max", "openai-compact":
+			return base
 		}
 	}
 	return ""
@@ -347,11 +368,15 @@ func ValidateGPT61ReasoningEffort(model, effort string) error {
 	return ValidateGPT61TerraReasoningEffort(model, effort)
 }
 
-// ValidateGPT62ReasoningEffort rejects disabled and minimal reasoning on GPT-6.2.
+// ValidateGPT62ReasoningEffort rejects disabled and minimal reasoning on GPT-6.2
+// and GPT-6.3 Astra (both publish low, medium, high, xhigh only).
 func ValidateGPT62ReasoningEffort(model, effort string) error {
 	switch strings.ToLower(strings.TrimSpace(effort)) {
 	case "none", "minimal":
 		if base := GPT62ModelID(model); base != "" {
+			return fmt.Errorf("%s does not support reasoning effort %q; use low, medium, high, xhigh or max", base, effort)
+		}
+		if base := GPT63ModelID(model); base != "" {
 			return fmt.Errorf("%s does not support reasoning effort %q; use low, medium, high, xhigh or max", base, effort)
 		}
 	}

@@ -393,14 +393,23 @@ func TestNewConfiguredCodexModelDescriptorUsesProviderMetadataAndSafeFallback(t 
 	require.Equal(t, "xhigh", *gpt6.MultiAgentReasoningEffort)
 	require.Equal(t, int64(1_050_000), gpt6.ContextWindow)
 
-	gpt55 := newConfiguredCodexModelDescriptor("gpt-5.5")
-	require.Equal(t, "GPT-5.5", gpt55.DisplayName)
-	require.NotNil(t, gpt55.DefaultReasoningLevel)
-	require.Equal(t, "medium", *gpt55.DefaultReasoningLevel)
-	require.Equal(t, []string{"low", "medium", "high", "xhigh"}, effortsFromConfiguredCodexLevels(gpt55.SupportedReasoningLevels))
-	require.NotContains(t, gpt55.SupportedReasoningLevels, configuredCodexReasoningLevel{Effort: "max"})
-	require.NotNil(t, gpt55.DefaultVerbosity)
-	require.Equal(t, "low", *gpt55.DefaultVerbosity)
+	gpt63Astra := newConfiguredCodexModelDescriptor("gpt-6.3-astra")
+	require.Equal(t, "GPT-6.3-Astra", gpt63Astra.DisplayName)
+	require.True(t, strings.HasPrefix(strings.TrimSpace(gpt63Astra.ModelMessages.InstructionsTemplate), "You are Codex, an agent based on GPT-6."))
+	require.NotNil(t, gpt63Astra.DefaultReasoningLevel)
+	require.Equal(t, "low", *gpt63Astra.DefaultReasoningLevel)
+	require.Equal(t, []string{"low", "medium", "high", "xhigh", "max", "ultra", "persistent"}, effortsFromConfiguredCodexLevels(gpt63Astra.SupportedReasoningLevels))
+	require.Equal(t, int64(272_000), gpt63Astra.ContextWindow)
+	require.Equal(t, int64(872_000), gpt63Astra.MaxContextWindow)
+	require.NotNil(t, gpt63Astra.MultiAgentReasoningEffort)
+	require.Equal(t, "xhigh", *gpt63Astra.MultiAgentReasoningEffort)
+	require.Equal(t, "v2", gpt63Astra.MultiAgentVersion)
+	require.True(t, configuredCodexSupportsPriorityServiceTier("gpt-6.3-astra"))
+	require.True(t, isOpenAICodexImageInputModel("gpt-6.3-astra"))
+	require.True(t, isOpenAICodexReasoningGPTModel("gpt-6.3-astra"))
+	require.False(t, configuredCodexSupportsUltrafastServiceTier("gpt-6.3-astra"))
+	require.NotNil(t, gpt63Astra.DefaultVerbosity)
+	require.Equal(t, "low", *gpt63Astra.DefaultVerbosity)
 
 	gpt4o := newConfiguredCodexModelDescriptor("gpt-4o")
 	require.Equal(t, "gpt-4o", gpt4o.DisplayName)
@@ -2228,16 +2237,19 @@ func TestFetchCodexModelsManifestAPIKeyConvertsStandardOpenAIModelList(t *testin
 }
 
 func TestConvertOpenAIModelListToCodexManifestUsesCompleteDescriptors(t *testing.T) {
-	upstreamBody := `{"object":"list","data":[{"id":"gpt-5.5","object":"model"}]}`
+	upstreamBody := `{"object":"list","data":[{"id":"gpt-6.3-astra","object":"model"}]}`
 
 	converted := convertOpenAIModelListToCodexManifest([]byte(upstreamBody))
 	models := decodeCodexManifestModels(t, converted)
 
 	require.Len(t, models, 1)
-	requireCompleteConfiguredCodexModel(t, models[0], "gpt-5.5")
-	require.Equal(t, "GPT-5.5", models[0]["display_name"])
-	require.Equal(t, "medium", models[0]["default_reasoning_level"])
-	require.Len(t, models[0]["supported_reasoning_levels"], 4)
+	require.Equal(t, "gpt-6.3-astra", models[0]["slug"])
+	require.Equal(t, "GPT-6.3-Astra", models[0]["display_name"])
+	require.Equal(t, "shell_command", models[0]["shell_type"])
+	require.Equal(t, "list", models[0]["visibility"])
+	require.Equal(t, true, models[0]["supported_in_api"])
+	require.Equal(t, "low", models[0]["default_reasoning_level"])
+	require.Len(t, models[0]["supported_reasoning_levels"], 7)
 }
 
 func TestCompleteAPIKeyCodexModelsManifestForClientPreservesProviderMetadata(t *testing.T) {

@@ -106,7 +106,7 @@ func TestBuildLocalCodexModelsFallbackManifestWildcardOnlyAllowlistStaysWithinAl
 func TestBuildLocalCodexModelsFallbackManifestWildcardOnlyAllowlistExpandsDefaultCatalog(t *testing.T) {
 	accounts := []Account{newCodexFallbackAPIKeyAccount(nil)}
 	group := &Group{ID: 7, Platform: PlatformOpenAI}
-	group.ModelAllowlist = GroupModelAllowlist{Enabled: true, Models: []string{"gpt-5.5*"}}
+	group.ModelAllowlist = GroupModelAllowlist{Enabled: true, Models: []string{"gpt-6.2*"}}
 
 	manifest, configured, err := newCodexFallbackTestService(accounts).
 		BuildLocalCodexModelsFallbackManifest(context.Background(), group, "")
@@ -114,7 +114,7 @@ func TestBuildLocalCodexModelsFallbackManifestWildcardOnlyAllowlistExpandsDefaul
 	require.NoError(t, err)
 	require.True(t, configured)
 	slugs := codexFallbackManifestSlugs(t, manifest)
-	require.Contains(t, slugs, "gpt-5.5")
+	require.Contains(t, slugs, "gpt-6.2-astra")
 	for _, slug := range slugs {
 		require.True(t, group.ModelAllowlist.Allows(slug), "fallback must not advertise %q outside the allowlist", slug)
 	}
