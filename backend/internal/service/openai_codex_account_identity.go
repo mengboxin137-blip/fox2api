@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -263,7 +264,39 @@ func applyCodexAccountIdentityClientMetadataRaw(body []byte, account *Account, a
 			changed = true
 		}
 	}
+	if tz := codexAccountTimezone(account); tz != "" {
+		if rewritten, ok := rewriteCodexEnvironmentTimezone(next, tz); ok {
+			next = rewritten
+			changed = true
+		}
+	}
 	return next, changed, nil
+}
+
+// codexAccountTimezone maps an account to the timezone of its residential
+// proxy exit so the environment context matches the egress IP location.
+func codexAccountTimezone(account *Account) string {
+	if account == nil {
+		return ""
+	}
+	switch {
+	case strings.Contains(account.Name, "codex-1"), strings.Contains(account.Name, "codex-2"):
+		return "America/Chicago"
+	case strings.Contains(account.Name, "codex-3"):
+		return "America/Toronto"
+	case strings.Contains(account.Name, "codex-4"), strings.Contains(account.Name, "codex-5"), strings.Contains(account.Name, "codex-7"):
+		return "America/New_York"
+	}
+	return ""
+}
+
+var codexTimezoneTagPattern = regexp.MustCompile(`<timezone>[^<]*</timezone>`)
+
+func rewriteCodexEnvironmentTimezone(body []byte, tz string) ([]byte, bool) {
+	if !codexTimezoneTagPattern.Match(body) {
+		return body, false
+	}
+	return codexTimezoneTagPattern.ReplaceAll(body, []byte("<timezone>"+tz+"</timezone>")), true
 }
 
 func applyCodexAccountIdentityHeaders(headers http.Header, account *Account, apiKeyID int64) {
