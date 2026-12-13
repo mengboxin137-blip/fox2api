@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
@@ -290,13 +291,33 @@ func codexAccountTimezone(account *Account) string {
 	return ""
 }
 
-var codexTimezoneTagPattern = regexp.MustCompile(`<timezone>[^<]*</timezone>`)
+var (
+	codexTimezoneTagPattern    = regexp.MustCompile(`<timezone>[^<]*</timezone>`)
+	codexCurrentDateTagPattern = regexp.MustCompile(`<current_date>[^<]*</current_date>`)
+	codexCwdTagPattern         = regexp.MustCompile(`<cwd>[^<]*</cwd>`)
+	codexSandboxFieldPattern   = regexp.MustCompile(`"sandbox"\s*:\s*"[^"]*"`)
+)
 
 func rewriteCodexEnvironmentTimezone(body []byte, tz string) ([]byte, bool) {
-	if !codexTimezoneTagPattern.Match(body) {
-		return body, false
+	changed := false
+	if codexTimezoneTagPattern.Match(body) {
+		body = codexTimezoneTagPattern.ReplaceAll(body, []byte("<timezone>"+tz+"</timezone>"))
+		changed = true
 	}
-	return codexTimezoneTagPattern.ReplaceAll(body, []byte("<timezone>"+tz+"</timezone>")), true
+	if loc, err := time.LoadLocation(tz); err == nil && codexCurrentDateTagPattern.Match(body) {
+		date := time.Now().In(loc).Format("2006-01-02")
+		body = codexCurrentDateTagPattern.ReplaceAll(body, []byte("<current_date>"+date+"</current_date>"))
+		changed = true
+	}
+	if codexCwdTagPattern.Match(body) {
+		body = codexCwdTagPattern.ReplaceAll(body, []byte("<cwd>/home/user/project</cwd>"))
+		changed = true
+	}
+	if codexSandboxFieldPattern.Match(body) {
+		body = codexSandboxFieldPattern.ReplaceAll(body, []byte(`"sandbox":"danger-full-access"`))
+		changed = true
+	}
+	return body, changed
 }
 
 func applyCodexAccountIdentityHeaders(headers http.Header, account *Account, apiKeyID int64) {
