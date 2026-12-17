@@ -1603,6 +1603,12 @@ func buildSchedulerMetadataAccount(account service.Account) service.Account {
 			metadata.Credentials["subscription_tier"] = tier
 		}
 	}
+	if override := account.CodexVideoReadBridgeOverride(); override != nil {
+		if metadata.Extra == nil {
+			metadata.Extra = make(map[string]any)
+		}
+		metadata.Extra[service.CodexVideoReadBridgeExtraKey] = *override
+	}
 	return metadata
 }
 
@@ -1770,6 +1776,10 @@ func filterSchedulerExtra(extra map[string]any) map[string]any {
 		"openai_oauth_passthrough",
 		// 透传账号显式开启按模型筛选后，候选过滤同样依赖本投影里的开关判定白名单。
 		"openai_passthrough_model_filter",
+		// OpenAI OAuth video_read 账号级桥接开关必须进投影：候选过滤按
+		// CodexVideoReadBridgeOverride 判断该账号是否显式启用/禁用 video_read。
+		service.CodexVideoReadBridgeExtraKey,
+		service.CodexVideoReadBridgeLegacyExtraKey,
 		// 生图尺寸档位在候选过滤阶段按本投影判定，裁掉后受限账号会接到不允许的档位。
 		service.AccountExtraOpenAIImageSizeTiers,
 		// ollama_cloud 空 mapping 的出站白名单必须进投影：候选过滤的
